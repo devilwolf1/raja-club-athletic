@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+backend/venv/
+backend/.env
+*.egg-info/
+
+# Node
+node_modules/
+backend/frontend/node_modules/
+backend/frontend/build/
+backend/frontend/.env
+.npm/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
