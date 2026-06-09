@@ -1,53 +1,70 @@
 import React, { useEffect, useState } from "react";
 import API from "../api";
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
 } from "recharts";
 
-const PerformanceChart = () => {
+const PerformanceChart = ({ embedded = false, teamId = 1 }) => {
   const [data, setData] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    API.get("performances/")
-      .then(res => {
-        const formatted = res.data.slice(0, 6).map((p, i) => ({
-          name: `Match ${i + 1}`,
-          rating: p.rating,
+    API.get("performances/", { params: { team_id: teamId } })
+      .then((res) => {
+        const rows = res.data || [];
+        const formatted = rows.slice(0, 10).map((p, i) => ({
+          name: p.player_name ? p.player_name.split(" ").slice(-1)[0] : `M${i + 1}`,
+          rating: Number(p.rating) || 0,
         }));
-        setData(formatted);
+        setData(formatted.reverse());
       })
-      .catch(err => console.log(err));
-  }, []);
+      .catch(() => setError("Performance trend unavailable"));
+  }, [teamId]);
+
+  if (error) {
+    return <p className="page-subtitle" style={{ margin: 0 }}>{error}</p>;
+  }
+
+  if (data.length === 0) {
+    return (
+      <p className="page-subtitle" style={{ margin: 0 }}>
+        No performance records yet. Seed match data to populate this chart.
+      </p>
+    );
+  }
+
+  const chart = (
+    <ResponsiveContainer width="100%" height={280}>
+      <LineChart data={data}>
+        <CartesianGrid stroke="rgba(255,255,255,0.06)" />
+        <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+        <YAxis stroke="#94a3b8" domain={[0, 10]} fontSize={11} />
+        <Tooltip
+          contentStyle={{
+            background: "#0f172a",
+            border: "1px solid rgba(255,255,255,0.1)",
+            borderRadius: 8,
+          }}
+        />
+        <Line type="monotone" dataKey="rating" stroke="#22c55e" strokeWidth={2.5} dot={{ r: 3 }} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+
+  if (embedded) return chart;
 
   return (
-    <div style={styles.card}>
-      <h2>📈 Team Performance</h2>
-
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={data}>
-          <CartesianGrid stroke="#1e293b" />
-          <XAxis dataKey="name" stroke="#94a3b8" />
-          <YAxis stroke="#94a3b8" />
-          <Tooltip />
-          <Line
-            type="monotone"
-            dataKey="rating"
-            stroke="#22c55e"
-            strokeWidth={3}
-            dot={{ r: 4 }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <div style={{ background: "#1e293b", padding: 20, borderRadius: 16 }}>
+      <h2 style={{ marginTop: 0 }}>Team performance trend</h2>
+      {chart}
     </div>
   );
-};
-
-const styles = {
-  card: {
-    background: "#1e293b",
-    padding: "20px",
-    borderRadius: "16px",
-  },
 };
 
 export default PerformanceChart;

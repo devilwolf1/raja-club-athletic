@@ -15,15 +15,6 @@ class PlayerSerializer(serializers.ModelSerializer):
 
 
 # -----------------------
-# MATCH
-# -----------------------
-class MatchSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Match
-        fields = "__all__"
-
-
-# -----------------------
 # PERFORMANCE
 # -----------------------
 class PerformanceStatSerializer(serializers.ModelSerializer):

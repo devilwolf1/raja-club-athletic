@@ -20,7 +20,7 @@ from .serializers import (
     AuditLogSerializer,
     IntegrationFeedSerializer,
 )
-from .permissions import IsPresidentOrDirector, ReadOnlyCoachOk
+from .permissions import IsPresidentOrDirector, IsAuthenticatedReadOnlyForCoach
 from .audit_util import log_audit, touch_decision
 from .services.rag_llm import rag_answer
 from .services.board_pdf import board_pack_response
@@ -42,14 +42,11 @@ def me_view(request):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsAuthenticated, ReadOnlyCoachOk])
+@permission_classes([IsAuthenticated, IsAuthenticatedReadOnlyForCoach])
 def decisions_list_create(request):
     if request.method == "GET":
         qs = DecisionQueueItem.objects.all()[:200]
         return Response(DecisionQueueItemSerializer(qs, many=True).data)
-
-    if request.user.jwt_role() == "coach":
-        return Response({"detail": "Coaches cannot create governance items."}, status=403)
 
     ser = DecisionQueueItemSerializer(data=request.data)
     if not ser.is_valid():
@@ -237,7 +234,10 @@ def gps_reading_ingest(request):
     """Stub ingest for medical/GPS vendors (extend with signature verification)."""
 
     secret = getattr(settings, "GPS_WEBHOOK_SECRET", "") or ""
-    if secret and request.headers.get("X-GPS-Signature") != secret:
+    if not secret:
+        if not settings.DEBUG:
+            return Response({"detail": "GPS webhook secret required in production"}, status=503)
+    elif request.headers.get("X-GPS-Signature") != secret:
         return Response({"detail": "Invalid signature"}, status=401)
 
     player_id = request.data.get("player_id")

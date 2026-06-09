@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
-import { getDashboard } from "../api";
+import { getDashboard, getPlayers } from "../api";
 import useLiveRefresh from "../hooks/useLiveRefresh";
 
 import AIInsights from "./AIInsights";
@@ -13,15 +14,40 @@ import TacticalBoard from "./TacticalBoard";
 import TopScorers from "./TopScorers";
 import { buildFirstTeamTacticalAI } from "../lib/clubAiInsights";
 
+const fmt = (value, digits = 1) => {
+  const n = Number(value);
+  if (value == null || Number.isNaN(n)) return "—";
+  return n.toFixed(digits);
+};
+
+const EMPTY_KPIS = {
+  goals: 0,
+  xg: 0,
+  avg_rating: 0,
+  pass_accuracy: 0,
+  dominance_score: 0,
+  pressures: 0,
+};
+
 const Dashboard = () => {
   const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [rosterSize, setRosterSize] = useState(null);
 
   useLiveRefresh(() => {
     getDashboard(1)
       .then((res) => {
-        setData(res.data);
+        setData(res.data || EMPTY_KPIS);
+        setLoadError("");
       })
-      .catch((err) => console.log(err));
+      .catch(() => {
+        setLoadError("Dashboard KPIs unavailable — check that the API is running and you are logged in.");
+        setData(EMPTY_KPIS);
+      });
+
+    getPlayers()
+      .then((res) => setRosterSize((res.data || []).length))
+      .catch(() => setRosterSize(null));
   }, 30000, []);
 
   const tacticalAI = useMemo(() => {
@@ -29,254 +55,129 @@ const Dashboard = () => {
     return buildFirstTeamTacticalAI(data);
   }, [data]);
 
+  const hasData =
+    data &&
+    (Number(data.goals) > 0 ||
+      Number(data.xg) > 0 ||
+      Number(data.avg_rating) > 0 ||
+      Number(data.pass_accuracy) > 0);
+
   if (!data) {
     return (
       <div className="dashboard-page">
-        <div className="loading-screen">Loading first team intelligence...</div>
+        <div className="loading-screen">Loading first team intelligence…</div>
       </div>
     );
   }
 
   return (
-    <div className="dashboard-page" style={styles.container}>
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} style={styles.hero}>
+    <div className="dashboard-page">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="page-toolbar"
+      >
         <div>
-          <h1 style={styles.title}>First team tactical center</h1>
-          <p style={styles.subtitle}>
-            Match model, tactical board, and analytics for Raja CA professional staff.
+          <h1 className="page-title-main">First team tactical center</h1>
+          <p className="page-subtitle">
+            Match model, squad KPIs, and analytics for Raja CA professional staff.
+            {rosterSize != null && ` · ${rosterSize} players on file`}
           </p>
         </div>
-        <div style={styles.liveBadge}>First team live</div>
+        <div className="btn-row">
+          <span className="badge-pill badge-pill--gold">Live refresh · 30s</span>
+          <Link to="/matches" className="btn-pro btn-pro--ghost">
+            Fixtures
+          </Link>
+          <Link to="/players" className="btn-pro btn-pro--ghost">
+            Squad
+          </Link>
+        </div>
       </motion.div>
 
-      <div style={styles.grid}>
-        <StatCard title="Goals" value={data.goals} icon="G" />
-        <StatCard title="xG" value={data.xg} icon="xG" />
-        <StatCard title="Rating" value={data.avg_rating} icon="R" />
-        <StatCard title="Pass accuracy" value={`${data.pass_accuracy}%`} icon="PA" />
-        <StatCard title="Dominance" value={data.dominance_score} icon="DI" highlight />
+      {loadError && (
+        <div className="panel panel--tight" style={{ borderColor: "rgba(234, 179, 8, 0.35)", marginBottom: 20 }}>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            {loadError}
+          </p>
+        </div>
+      )}
+
+      {!hasData && !loadError && (
+        <div className="panel panel--tight" style={{ marginBottom: 20 }}>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            No match performance data yet. Run{" "}
+            <code>python manage.py seed_raja</code> on the backend to populate KPIs.
+          </p>
+        </div>
+      )}
+
+      <div className="kpi-row">
+        <div className="kpi-tile">
+          <div className="k">Goals</div>
+          <div className="v">{fmt(data.goals, 0)}</div>
+        </div>
+        <div className="kpi-tile">
+          <div className="k">xG</div>
+          <div className="v">{fmt(data.xg, 2)}</div>
+        </div>
+        <div className="kpi-tile">
+          <div className="k">Avg rating</div>
+          <div className="v">{fmt(data.avg_rating, 2)}</div>
+        </div>
+        <div className="kpi-tile">
+          <div className="k">Pass accuracy</div>
+          <div className="v">{data.pass_accuracy ? `${fmt(data.pass_accuracy, 1)}%` : "—"}</div>
+        </div>
+        <div className="kpi-tile kpi-tile--highlight">
+          <div className="k">Dominance</div>
+          <div className="v">{fmt(data.dominance_score, 1)}</div>
+        </div>
       </div>
 
-      <Section title="Tactical Board">
+      <div className="panel" style={{ marginBottom: 24 }}>
+        <h2 className="panel-title">Tactical board</h2>
         <TacticalBoard />
-      </Section>
+      </div>
 
       <ClubAIAdvisor
-        title="AI tactical desk (first team)"
-        subtitle="Rule-based read on dashboard KPIs; complements video, GPS, and staff judgment."
+        title="AI tactical desk"
+        subtitle="Rule-based read on dashboard KPIs — complements video, GPS, and staff judgment."
         insights={tacticalAI}
       />
 
       <div className="dashboard-main-grid">
-        <div style={styles.leftColumn}>
-          <Section title="Team Performance">
-            <PerformanceChart />
-          </Section>
+        <div className="dashboard-main-grid__col">
+          <div className="panel">
+            <h2 className="panel-title">Performance trend</h2>
+            <PerformanceChart embedded />
+          </div>
 
-          <Section title="Player Comparison">
-            <PlayerComparison />
-          </Section>
+          <div className="panel">
+            <h2 className="panel-title">Player comparison</h2>
+            <PlayerComparison embedded />
+          </div>
 
-          <Section title="Heatmap">
-            <Heatmap />
-          </Section>
+          <div className="panel">
+            <h2 className="panel-title">Activity heatmap</h2>
+            <Heatmap embedded />
+          </div>
         </div>
 
-        <div style={styles.rightColumn}>
-          <Section title="Top Scorers">
-            <TopScorers />
-          </Section>
+        <div className="dashboard-main-grid__col">
+          <div className="panel">
+            <h2 className="panel-title">Top scorers</h2>
+            <TopScorers embedded />
+          </div>
 
-          <Section title="AI Insights">
-            <AIInsights />
-          </Section>
+          <div className="panel">
+            <h2 className="panel-title">AI insights</h2>
+            <AIInsights embedded />
+          </div>
         </div>
       </div>
     </div>
   );
-};
-
-const Section = ({ title, children }) => (
-  <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={styles.section}>
-    <div style={styles.sectionHeader}>
-      <h2 style={styles.sectionTitle}>{title}</h2>
-      <div style={styles.sectionLine} />
-    </div>
-    {children}
-  </motion.section>
-);
-
-const StatCard = ({ title, value, icon, highlight }) => (
-  <motion.div
-    whileHover={{ y: -3 }}
-    transition={{ duration: 0.18 }}
-    style={{
-      ...styles.card,
-      ...(highlight ? styles.cardHighlight : null),
-    }}
-  >
-    <div style={styles.cardTop}>
-      <p style={styles.cardTitle}>{title}</p>
-      <span style={highlight ? styles.cardIconHighlight : styles.cardIcon}>{icon}</span>
-    </div>
-    <h2 style={highlight ? styles.cardValueHighlight : styles.cardValue}>{value}</h2>
-  </motion.div>
-);
-
-const styles = {
-  container: {
-    padding: 0,
-    minHeight: "min-content",
-    background: "transparent",
-    color: "inherit",
-  },
-
-  hero: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "18px",
-    marginBottom: "30px",
-  },
-
-  title: {
-    fontSize: "42px",
-    fontWeight: "900",
-    lineHeight: 1.05,
-  },
-
-  subtitle: {
-    color: "#94a3b8",
-    marginTop: "10px",
-    maxWidth: "680px",
-    lineHeight: 1.5,
-  },
-
-  liveBadge: {
-    background: "rgba(34,197,94,0.12)",
-    color: "#4ade80",
-    border: "1px solid rgba(34,197,94,0.28)",
-    padding: "12px 18px",
-    borderRadius: "14px",
-    fontSize: "12px",
-    fontWeight: "900",
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-  },
-
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))",
-    gap: "14px",
-    marginBottom: "24px",
-  },
-
-  card: {
-    padding: "20px",
-    borderRadius: "18px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    background: "linear-gradient(145deg,rgba(15,23,42,0.92),rgba(2,6,23,0.8))",
-    boxShadow: "0 12px 34px rgba(0,0,0,0.36)",
-  },
-
-  cardHighlight: {
-    background: "linear-gradient(135deg,#e8c547,#22c55e)",
-    color: "#022c11",
-  },
-
-  cardTop: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "12px",
-    marginBottom: "14px",
-  },
-
-  cardTitle: {
-    color: "inherit",
-    opacity: 0.74,
-    fontSize: "12px",
-    fontWeight: "900",
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-  },
-
-  cardIcon: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "38px",
-    height: "38px",
-    borderRadius: "12px",
-    color: "#4ade80",
-    background: "rgba(34,197,94,0.12)",
-    fontSize: "13px",
-    fontWeight: "900",
-  },
-
-  cardIconHighlight: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "38px",
-    height: "38px",
-    borderRadius: "12px",
-    color: "#022c11",
-    background: "rgba(2,44,17,0.12)",
-    fontSize: "13px",
-    fontWeight: "900",
-  },
-
-  cardValue: {
-    color: "#f8fafc",
-    fontSize: "34px",
-    fontWeight: "900",
-  },
-
-  cardValueHighlight: {
-    color: "#022c11",
-    fontSize: "34px",
-    fontWeight: "900",
-  },
-
-  leftColumn: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "24px",
-  },
-
-  rightColumn: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "24px",
-  },
-
-  section: {
-    background: "rgba(15,23,42,0.72)",
-    border: "1px solid rgba(255,255,255,0.08)",
-    borderRadius: "24px",
-    padding: "24px",
-    marginBottom: "24px",
-    boxShadow: "0 14px 44px rgba(0,0,0,0.36)",
-  },
-
-  sectionHeader: {
-    marginBottom: "18px",
-  },
-
-  sectionTitle: {
-    fontSize: "24px",
-    fontWeight: "900",
-    marginBottom: "10px",
-  },
-
-  sectionLine: {
-    width: "72px",
-    height: "3px",
-    borderRadius: "20px",
-    background: "linear-gradient(to right,#e8c547,#22c55e)",
-  },
 };
 
 export default Dashboard;

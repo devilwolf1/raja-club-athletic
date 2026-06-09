@@ -93,11 +93,13 @@ const Players = () => {
           <p className="page-subtitle" style={{ margin: 0 }}>
             No players loaded yet. Confirm the API is running and try again, or add your first player.
           </p>
-          <div className="btn-row" style={{ marginTop: 14 }}>
-            <Link to="/players/new" className="btn-pro btn-pro--primary">
-              Add player
-            </Link>
-          </div>
+          {canMutate && (
+            <div className="btn-row" style={{ marginTop: 14 }}>
+              <Link to="/players/new" className="btn-pro btn-pro--primary">
+                Add player
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </div>

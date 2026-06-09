@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import API from "../api";
 import {
   Radar,
@@ -10,90 +11,86 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { motion } from "framer-motion";
 
-const PlayerComparison = () => {
+const PlayerComparison = ({ embedded = false }) => {
   const [players, setPlayers] = useState([]);
   const [p1, setP1] = useState(null);
   const [p2, setP2] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     API.get("players/")
       .then((res) => {
-        setPlayers(res.data);
-
-        if (res.data.length >= 2) {
-          setP1(res.data[0]);
-          setP2(res.data[1]);
+        const list = res.data || [];
+        setPlayers(list);
+        if (list.length >= 2) {
+          setP1(list[0]);
+          setP2(list[1]);
         }
       })
-      .catch((err) => console.log(err));
+      .catch(() => setPlayers([]))
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <p className="page-subtitle">Loading squad…</p>;
+  }
 
   if (players.length < 2) {
     return (
-      <div style={styles.empty}>
-        Add at least 2 players in admin panel
-      </div>
+      <p className="page-subtitle" style={{ margin: 0 }}>
+        Need at least 2 players for comparison.{" "}
+        <Link to="/players">View squad</Link>
+      </p>
     );
   }
 
-  const data = [
-    {
-      stat: "Goals",
-      A: p1?.goals || 7,
-      B: p2?.goals || 5,
-    },
-    {
-      stat: "xG",
-      A: p1?.xg || 8,
-      B: p2?.xg || 6,
-    },
-    {
-      stat: "Rating",
-      A: p1?.rating || 9,
-      B: p2?.rating || 7,
-    },
-    {
-      stat: "Pressing",
-      A: p1?.pressures || 6,
-      B: p2?.pressures || 8,
-    },
-    {
-      stat: "Passing",
-      A: p1?.passing || 8,
-      B: p2?.passing || 7,
-    },
+  if (!p1 || !p2) {
+    return <p className="page-subtitle">Select two players to compare.</p>;
+  }
+
+  const scaleRating = (r) => Math.min(10, Number(r) || 0);
+  const scaleValue = (v) => Math.min(10, (Number(v) || 0) / 500_000);
+
+  const chartData = [
+    { stat: "Goals", A: p1.goals || 0, B: p2.goals || 0 },
+    { stat: "Assists", A: p1.assists || 0, B: p2.assists || 0 },
+    { stat: "xG", A: Number(p1.xg) || 0, B: Number(p2.xg) || 0 },
+    { stat: "Rating", A: scaleRating(p1.rating), B: scaleRating(p2.rating) },
+    { stat: "Value", A: scaleValue(p1.market_value), B: scaleValue(p2.market_value) },
   ];
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      style={styles.card}
-    >
-      <div style={styles.header}>
-        <h2 style={styles.title}>🆚 Player Comparison</h2>
+  const wrapperStyle = embedded
+    ? undefined
+    : {
+        background: "linear-gradient(145deg,#0f172a,#1e293b)",
+        borderRadius: "24px",
+        padding: "24px",
+        color: "white",
+      };
 
-        <div style={styles.selects}>
+  return (
+    <div style={wrapperStyle}>
+      <div className="player-comparison__header">
+        <div className="player-comparison__selects">
           <select
-            style={styles.select}
-            onChange={(e) => setP1(players[e.target.value])}
+            className="player-comparison__select"
+            value={p1.id}
+            onChange={(e) => setP1(players.find((p) => p.id === Number(e.target.value)))}
           >
-            {players.map((p, i) => (
-              <option key={p.id} value={i}>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
           </select>
-
           <select
-            style={styles.select}
-            onChange={(e) => setP2(players[e.target.value])}
+            className="player-comparison__select"
+            value={p2.id}
+            onChange={(e) => setP2(players.find((p) => p.id === Number(e.target.value)))}
           >
-            {players.map((p, i) => (
-              <option key={p.id} value={i}>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
@@ -101,128 +98,42 @@ const PlayerComparison = () => {
         </div>
       </div>
 
-      <div style={styles.playersRow}>
-        <motion.div whileHover={{ scale: 1.05 }} style={styles.playerCard}>
-          <div style={styles.avatar}>{p1.name[0]}</div>
-          <h3>{p1.name}</h3>
-          <p>{p1.position_name}</p>
-        </motion.div>
-
-        <motion.div whileHover={{ scale: 1.05 }} style={styles.playerCard}>
-          <div style={styles.avatarBlue}>{p2.name[0]}</div>
-          <h3>{p2.name}</h3>
-          <p>{p2.position_name}</p>
-        </motion.div>
+      <div className="player-comparison__players">
+        <div className="player-comparison__chip">
+          <span className="player-comparison__avatar player-comparison__avatar--a">{p1.name[0]}</span>
+          <div>
+            <strong>{p1.name}</strong>
+            <p className="page-subtitle" style={{ margin: 0, fontSize: 12 }}>
+              {p1.position_name || "—"}
+            </p>
+          </div>
+        </div>
+        <div className="player-comparison__chip">
+          <span className="player-comparison__avatar player-comparison__avatar--b">{p2.name[0]}</span>
+          <div>
+            <strong>{p2.name}</strong>
+            <p className="page-subtitle" style={{ margin: 0, fontSize: 12 }}>
+              {p2.position_name || "—"}
+            </p>
+          </div>
+        </div>
       </div>
 
-      <div style={{ width: "100%", height: 400 }}>
+      <div style={{ width: "100%", height: 340 }}>
         <ResponsiveContainer>
-          <RadarChart data={data}>
+          <RadarChart data={chartData}>
             <PolarGrid stroke="#334155" />
-            <PolarAngleAxis dataKey="stat" stroke="#cbd5e1" />
+            <PolarAngleAxis dataKey="stat" stroke="#94a3b8" fontSize={11} />
             <PolarRadiusAxis stroke="#64748b" />
-
-            <Radar
-              name={p1.name}
-              dataKey="A"
-              stroke="#22c55e"
-              fill="#22c55e"
-              fillOpacity={0.4}
-            />
-
-            <Radar
-              name={p2.name}
-              dataKey="B"
-              stroke="#3b82f6"
-              fill="#3b82f6"
-              fillOpacity={0.4}
-            />
-
+            <Radar name={p1.name} dataKey="A" stroke="#22c55e" fill="#22c55e" fillOpacity={0.35} />
+            <Radar name={p2.name} dataKey="B" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.35} />
             <Legend />
             <Tooltip />
           </RadarChart>
         </ResponsiveContainer>
       </div>
-    </motion.div>
+    </div>
   );
-};
-
-const styles = {
-  card: {
-    background: "linear-gradient(145deg,#0f172a,#1e293b)",
-    borderRadius: "24px",
-    padding: "24px",
-    color: "white",
-    boxShadow: "0 10px 40px rgba(0,0,0,0.4)",
-  },
-  title: {
-    margin: 0,
-  },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: "25px",
-    flexWrap: "wrap",
-    gap: "10px",
-  },
-  selects: {
-    display: "flex",
-    gap: "10px",
-  },
-  select: {
-    padding: "10px 14px",
-    borderRadius: "12px",
-    border: "none",
-    background: "#111827",
-    color: "white",
-    fontWeight: "bold",
-  },
-  playersRow: {
-    display: "flex",
-    justifyContent: "space-around",
-    marginBottom: "20px",
-    flexWrap: "wrap",
-    gap: "20px",
-  },
-  playerCard: {
-    background: "rgba(255,255,255,0.05)",
-    padding: "18px",
-    borderRadius: "20px",
-    textAlign: "center",
-    width: "200px",
-    backdropFilter: "blur(10px)",
-  },
-  avatar: {
-    width: "70px",
-    height: "70px",
-    borderRadius: "50%",
-    background: "#22c55e",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "28px",
-    margin: "0 auto 10px",
-    fontWeight: "bold",
-    color: "black",
-  },
-  avatarBlue: {
-    width: "70px",
-    height: "70px",
-    borderRadius: "50%",
-    background: "#3b82f6",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "28px",
-    margin: "0 auto 10px",
-    fontWeight: "bold",
-    color: "white",
-  },
-  empty: {
-    color: "white",
-    padding: "20px",
-  },
 };
 
 export default PlayerComparison;

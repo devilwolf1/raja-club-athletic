@@ -5,6 +5,7 @@ import { getJwtRole } from "../auth";
 
 const AddPlayer = () => {
   const navigate = useNavigate();
+  const isCoach = getJwtRole() === "coach";
   const [teams, setTeams] = useState([]);
   const [positions, setPositions] = useState([]);
   const [form, setForm] = useState({
@@ -16,6 +17,7 @@ const AddPlayer = () => {
   const [status, setStatus] = useState(null);
 
   useEffect(() => {
+    if (isCoach) return;
     Promise.all([getTeams(), getPositions()])
       .then(([tRes, pRes]) => {
         setTeams(tRes.data || []);
@@ -26,9 +28,9 @@ const AddPlayer = () => {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [isCoach]);
 
-  if (getJwtRole() === "coach") {
+  if (isCoach) {
     return <Navigate to="/players" replace />;
   }
 

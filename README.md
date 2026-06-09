@@ -77,12 +77,30 @@ Optional: `OPENAI_API_KEY` for RAG answers (retrieval works offline without it).
 - Replace SQLite with PostgreSQL before multi-user deployment
 - Financial figures are **indicative demo data** until ERP integration
 
+## API highlights
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/core/performances/?team_id=1` | Team performance trend (dashboard chart) |
+| `GET /api/core/top-scorers/?team_id=1` | Top goal scorers |
+| `GET /api/core/transfer-targets/` | Scouting shortlist |
+| `GET /api/core/ai/coaching-staff-evaluation/1/` | President staff verdict |
+| `POST /api/core/ai/player-hire-recommendation/` | Staff hire scoring |
+
+## RBAC
+
+- **Coach:** read-only on squad, transfers, formations, matches
+- **Staff:** full squad + scouting mutations; can queue decisions
+- **President / director:** approvals, financials, board PDF
+
 ## Tests
 
 ```bash
 cd backend && python manage.py test
 cd backend/frontend && npm test -- --watchAll=false
 ```
+
+Includes RBAC tests (coach blocked from creating players) and decision-support AI tests.
 
 ## Author
 

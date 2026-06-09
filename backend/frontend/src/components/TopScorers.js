@@ -1,43 +1,55 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import API from "../api";
 
-function TopScorers() {
-  const [data, setData] = useState([]); // ✅ DEFINE data
+function TopScorers({ embedded = false, teamId = 1 }) {
+  const [data, setData] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    API.get("top-scorers/", { params: { team_id: teamId } })
+      .then((res) => setData(res.data || []))
+      .catch(() => setError("Top scorers unavailable"));
+  }, [teamId]);
 
-    axios
-      .get("http://127.0.0.1:8000/api/core/top-scorers/", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-      .then((res) => setData(res.data))
-      .catch((err) => console.log(err));
-  }, []);
+  if (error) {
+    return <p className="page-subtitle" style={{ margin: 0 }}>{error}</p>;
+  }
+
+  if (data.length === 0) {
+    return (
+      <p className="page-subtitle" style={{ margin: 0 }}>
+        No goal data yet.
+      </p>
+    );
+  }
+
+  const table = (
+    <table className="dashboard-table">
+      <thead>
+        <tr>
+          <th>Player</th>
+          <th>Goals</th>
+          <th>Assists</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((player) => (
+          <tr key={player.player_id}>
+            <td>{player.performance__player__name}</td>
+            <td>{player.total_goals}</td>
+            <td>{player.assists ?? "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
+  if (embedded) return table;
 
   return (
     <div>
-      <h2>🔥 Top Scorers</h2>
-
-      <table style={{ width: "100%", marginTop: 10 }}>
-        <thead>
-          <tr style={{ textAlign: "left", color: "#9ca3af" }}>
-            <th>Player</th>
-            <th>Goals</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {data.map((player, index) => (
-            <tr key={index} style={{ borderTop: "1px solid #334155" }}>
-              <td>{player.performance__player__name}</td>
-              <td>{player.total_goals}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <h2>Top scorers</h2>
+      {table}
     </div>
   );
 }

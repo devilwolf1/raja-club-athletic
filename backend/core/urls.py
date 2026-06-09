@@ -85,6 +85,8 @@ urlpatterns = [
 
     path("teams/", teams_list),
     path("positions/", positions_list),
+    path("performances/", performances_list),
+    path("top-scorers/", top_scorers),
     path(
     "ai/recommendation/",
     ai_recommendation

@@ -4,4 +4,6 @@ export const API_ROOT =
 export const CORE_API = `${API_ROOT}core/`;
 
 export const SHOW_DEMO_LOGIN =
-  process.env.REACT_APP_SHOW_DEMO_LOGIN !== "false";
+  process.env.REACT_APP_SHOW_DEMO_LOGIN === "true" ||
+  (process.env.NODE_ENV === "development" &&
+    process.env.REACT_APP_SHOW_DEMO_LOGIN !== "false");

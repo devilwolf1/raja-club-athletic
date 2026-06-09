@@ -93,13 +93,14 @@ const Transfers = () => {
     const backendHints = targets
       .map((player) => recommendations[player.id])
       .filter(Boolean)
+      .filter((rec) => rec.candidate)
       .map((rec) => ({
-        id: rec.candidate?.name || rec.decision,
+        id: rec.candidate.name,
         title: `${rec.candidate.name} - ${rec.decision.replaceAll("_", " ")}`,
-        body: `${rec.recommendation} Fit score: ${rec.fit_score}/100. Role: ${rec.role_projection}.`,
+        body: `${rec.recommendation} Fit score: ${rec.fit_score}/100. Role: ${rec.role_projection || "—"}.`,
         tone: rec.deserves_to_be_hired ? "ok" : rec.decision === "monitor" ? "warn" : "risk",
         confidence: rec.confidence,
-        tags: ["Recruitment", rec.candidate.position],
+        tags: ["Recruitment", rec.candidate.position || "—"],
       }));
 
     return backendHints.length

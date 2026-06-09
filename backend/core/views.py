@@ -1,30 +1,73 @@
+import math
+import random
+
+from django.db.models import Avg, Sum
+from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import viewsets, status
-from .permissions import CanMutateSquad, IsAuthenticatedReadOnlyForCoach
-from .audit_util import log_audit
-from django.db.models import Avg, Sum
-import random
-from rest_framework import viewsets
-from .models import *
-from .serializers import *
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-import random
-from rest_framework.decorators import api_view
-from .models import LiveMatchEvent
-from rest_framework.response import Response
-from core.ai.player_rating import (
-    calculate_player_rating
-)
+
 from core.ai.decision_support import (
     build_coaching_staff_evaluation,
     build_player_hire_recommendation,
     build_player_hire_recommendation_from_model,
     find_default_team_id,
 )
-import math
+from core.ai.player_rating import calculate_player_rating
+
+from .audit_util import log_audit
+from .models import (
+    AttackerStats,
+    DefenderStats,
+    FormationPosition,
+    LiveMatchEvent,
+    Match,
+    MatchEvent,
+    MatchLineup,
+    MidfielderStats,
+    PassEvent,
+    PerformanceStat,
+    Player,
+    Position,
+    PressingStat,
+    ShotEvent,
+    Team,
+    Transfer,
+    TransferTarget,
+)
+from .permissions import CanMutateSquad, IsAuthenticatedReadOnlyForCoach
+from .serializers import (
+    MatchEventSerializer,
+    MatchLineupSerializer,
+    MatchSerializer,
+    PerformanceStatSerializer,
+    PlayerSerializer,
+    PositionSerializer,
+    TeamSerializer,
+    TransferTargetSerializer,
+)
+
+
+def _gather_player_rating_stats(player):
+    """Aggregate latest match performance + role stats for AI rating."""
+    performance = PerformanceStat.objects.filter(player=player).order_by("-id").first()
+    attacking = midfield = pressing = defender = None
+    if performance:
+        attacking = AttackerStats.objects.filter(performance=performance).first()
+        midfield = MidfielderStats.objects.filter(performance=performance).first()
+        pressing = PressingStat.objects.filter(performance=performance).first()
+        defender = DefenderStats.objects.filter(performance=performance).first()
+
+    return {
+        "goals": player.goals or getattr(attacking, "goals", 0) or 0,
+        "assists": player.assists or getattr(midfield, "assists", 0) or getattr(attacking, "assists", 0) or 0,
+        "xg": player.xg or getattr(attacking, "xg", 0) or 0,
+        "pass_accuracy": getattr(midfield, "pass_accuracy", 0) or 0,
+        "pressures": getattr(pressing, "pressures", 0) or 0,
+        "progressive_passes": getattr(midfield, "key_passes", 0) or 0,
+        "tackles": getattr(defender, "tackles", 0) or 0,
+        "interceptions": getattr(defender, "interceptions", 0) or 0,
+    }
 
 # -----------------------
 # VIEWSETS
@@ -80,17 +123,10 @@ def positions_list(request):
 
 
 # -----------------------
-# PLAYERS
-# -----------------------
-@api_view(['GET'])
-def players(request):
-    return Response(PlayerSerializer(Player.objects.all(), many=True).data)
-
-
-# -----------------------
 # MATCH
 # -----------------------
 @api_view(['POST'])
+@permission_classes([IsAuthenticated, CanMutateSquad])
 def create_match(request):
     serializer = MatchSerializer(data=request.data)
     if serializer.is_valid():
@@ -103,6 +139,7 @@ def create_match(request):
 # PERFORMANCE
 # -----------------------
 @api_view(['POST'])
+@permission_classes([IsAuthenticated, CanMutateSquad])
 def create_performance(request):
     serializer = PerformanceStatSerializer(data=request.data)
     if serializer.is_valid():
@@ -122,33 +159,44 @@ def dashboard(request, team_id):
     attackers = AttackerStats.objects.filter(performance__player__team_id=team_id)
     midfielders = MidfielderStats.objects.filter(performance__player__team_id=team_id)
     pressing = PressingStat.objects.filter(performance__player__team_id=team_id)
+    squad = Player.objects.filter(team_id=team_id)
 
-    total_goals = attackers.aggregate(Sum('goals'))['goals__sum'] or 0
-    total_xg = attackers.aggregate(Sum('xg'))['xg__sum'] or 0
+    total_goals = attackers.aggregate(Sum('goals'))['goals__sum']
+    if total_goals is None:
+        total_goals = squad.aggregate(Sum('goals'))['goals__sum'] or 0
 
-    avg_rating = performances.aggregate(Avg('rating'))['rating__avg'] or 0
-    avg_pass_accuracy = midfielders.aggregate(Avg('pass_accuracy'))['pass_accuracy__avg'] or 0
+    total_xg = attackers.aggregate(Sum('xg'))['xg__sum']
+    if total_xg is None:
+        total_xg = squad.aggregate(Sum('xg'))['xg__sum'] or 0
+
+    avg_rating = performances.aggregate(Avg('rating'))['rating__avg']
+    if avg_rating is None:
+        avg_rating = squad.aggregate(Avg('rating'))['rating__avg'] or 0
+
+    avg_pass_accuracy = midfielders.aggregate(Avg('pass_accuracy'))['pass_accuracy__avg']
+    if avg_pass_accuracy is None:
+        # Estimate from squad rating when match-level passing stats are missing
+        avg_pass_accuracy = min(95.0, max(72.0, float(avg_rating) * 10.5)) if avg_rating else 0
 
     total_pressures = pressing.aggregate(Sum('pressures'))['pressures__sum'] or 0
 
-    # 🔥 simple dominance formula
     dominance = (
         total_goals * 3 +
         total_xg * 2 +
-        avg_rating * 5 +
-        avg_pass_accuracy +
+        float(avg_rating) * 5 +
+        float(avg_pass_accuracy) +
         total_pressures * 0.1
     )
 
     return Response({
         "goals": total_goals,
-        "xg": total_xg,
-
-        # ✅ MATCH FRONTEND
-        "avg_rating": round(avg_rating, 2),
-        "pass_accuracy": round(avg_pass_accuracy, 2),
+        "xg": round(float(total_xg), 2),
+        "avg_rating": round(float(avg_rating), 2),
+        "pass_accuracy": round(float(avg_pass_accuracy), 2),
         "pressures": total_pressures,
         "dominance_score": round(dominance, 2),
+        "squad_size": squad.count(),
+        "data_source": "performance_stats" if performances.exists() else "squad_aggregates",
     })
 
 # -----------------------
@@ -265,25 +313,72 @@ def buy_player(request, transfer_id):
 
 
 class MatchViewSet(viewsets.ModelViewSet):
-
     queryset = Match.objects.all().order_by('-match_date')
-
     serializer_class = MatchSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanMutateSquad]
 
 
 class MatchLineupViewSet(viewsets.ModelViewSet):
-
     queryset = MatchLineup.objects.all()
-
     serializer_class = MatchLineupSerializer
+    permission_classes = [IsAuthenticated, CanMutateSquad]
 
 
 class MatchEventViewSet(viewsets.ModelViewSet):
-
     queryset = MatchEvent.objects.all()
-
     serializer_class = MatchEventSerializer
+    permission_classes = [IsAuthenticated, CanMutateSquad]
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def performances_list(request):
+    team_id = request.query_params.get("team_id", 1)
+    qs = (
+        PerformanceStat.objects.filter(player__team_id=team_id)
+        .select_related("player", "match")
+        .order_by("-id")[:50]
+    )
+    if qs.exists():
+        return Response([
+            {
+                "id": p.id,
+                "player_name": p.player.name,
+                "rating": p.rating,
+                "minutes_played": p.minutes_played,
+                "match_id": p.match_id,
+            }
+            for p in qs
+        ])
+
+    # Fallback: squad ratings when no match performance rows exist (e.g. after seed_raja)
+    players = Player.objects.filter(team_id=team_id).order_by("-rating")[:12]
+    return Response([
+        {
+            "id": p.id,
+            "player_name": p.name,
+            "rating": p.rating,
+            "minutes_played": 0,
+            "match_id": None,
+        }
+        for p in players
+    ])
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def top_scorers(request):
+    team_id = request.query_params.get("team_id", 1)
+    players = Player.objects.filter(team_id=team_id).order_by("-goals", "-assists")[:10]
+    return Response([
+        {
+            "performance__player__name": p.name,
+            "total_goals": p.goals,
+            "player_id": p.id,
+            "assists": p.assists,
+        }
+        for p in players
+    ])
 
 
 @api_view(["GET"])
@@ -731,90 +826,9 @@ def ai_player_rating(request, player_id):
 
     try:
 
-        player = Player.objects.get(
-            id=player_id
-        )
-
-        performance = (
-            PerformanceStat.objects.filter(
-                player=player
-            ).last()
-        )
-
-        attacking = (
-            AttackerStat.objects.filter(
-                player=player
-            ).last()
-        )
-
-        pressing = (
-            PressingStat.objects.filter(
-                player=player
-            ).last()
-        )
-
-        stats = {
-
-            "goals":
-                getattr(
-                    attacking,
-                    "goals",
-                    0
-                ),
-
-            "assists":
-                getattr(
-                    attacking,
-                    "assists",
-                    0
-                ),
-
-            "xg":
-                getattr(
-                    attacking,
-                    "xg",
-                    0
-                ),
-
-            "pass_accuracy":
-                getattr(
-                    performance,
-                    "pass_accuracy",
-                    0
-                ),
-
-            "pressures":
-                getattr(
-                    pressing,
-                    "pressures",
-                    0
-                ),
-
-            "progressive_passes":
-                getattr(
-                    performance,
-                    "progressive_passes",
-                    0
-                ),
-
-            "tackles":
-                getattr(
-                    performance,
-                    "tackles",
-                    0
-                ),
-
-            "interceptions":
-                getattr(
-                    performance,
-                    "interceptions",
-                    0
-                ),
-        }
-
-        rating = calculate_player_rating(
-            stats
-        )
+        player = Player.objects.get(id=player_id)
+        stats = _gather_player_rating_stats(player)
+        rating = calculate_player_rating(stats)
 
         return Response({
 

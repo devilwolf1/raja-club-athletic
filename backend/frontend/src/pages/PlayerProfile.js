@@ -3,6 +3,7 @@ import API from "../api";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PlayerHireAdvisor from "../components/PlayerHireAdvisor";
+import { getJwtRole } from "../auth";
 
 const PlayerProfile = () => {
   const { id } = useParams();
@@ -32,9 +33,11 @@ const PlayerProfile = () => {
           </p>
         </div>
         <div className="btn-row">
-          <Link to={`/players/edit/${id}`} className="btn-pro btn-pro--primary">
-            Edit profile
-          </Link>
+          {getJwtRole() !== "coach" && (
+            <Link to={`/players/edit/${id}`} className="btn-pro btn-pro--primary">
+              Edit profile
+            </Link>
+          )}
           <Link to="/players" className="btn-pro btn-pro--ghost">
             Back to roster
           </Link>

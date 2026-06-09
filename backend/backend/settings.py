@@ -58,7 +58,10 @@ else:
     CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 # Frontend demo login hint (set false in production)
-SHOW_DEMO_LOGIN_HINTS = os.environ.get("SHOW_DEMO_LOGIN_HINTS", "true").lower() in ("1", "true", "yes")
+SHOW_DEMO_LOGIN_HINTS = os.environ.get(
+    "SHOW_DEMO_LOGIN_HINTS",
+    "true" if DEBUG else "false",
+).lower() in ("1", "true", "yes")
 
 ROOT_URLCONF = 'backend.urls'
 

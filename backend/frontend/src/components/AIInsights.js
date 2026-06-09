@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import API from "../api";
 import SimulatedBadge from "./SimulatedBadge";
 
-const AIInsights = () => {
+const AIInsights = ({ embedded = false }) => {
   const [items, setItems] = useState([]);
 
   useEffect(() => {
@@ -16,35 +16,40 @@ const AIInsights = () => {
         setItems([
           {
             title: "Pressing intensity",
-            message: "Pressing intensity is high. Consider rotation.",
+            message: "Monitor midfield compactness during high pressing phases.",
             level: "medium",
           },
         ])
       );
   }, []);
 
-  return (
-    <div style={styles.card}>
-      <h2>
-        AI insights
-        <SimulatedBadge />
-      </h2>
-      {items.map((item, i) => (
-        <p key={i} style={{ marginBottom: 8 }}>
-          <strong>{item.title}:</strong> {item.message}
+  const content = (
+    <>
+      {!embedded && (
+        <h2 style={{ marginTop: 0 }}>
+          AI insights
+          <SimulatedBadge />
+        </h2>
+      )}
+      {embedded && (
+        <p className="page-subtitle" style={{ margin: "0 0 12px", fontSize: 12 }}>
+          Simulated tactical prompts — connect live match model for production.
         </p>
-      ))}
-    </div>
+      )}
+      <ul className="dashboard-insights-list">
+        {items.map((item, i) => (
+          <li key={i}>
+            <strong>{item.title}</strong>
+            <span>{item.message}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
-};
 
-const styles = {
-  card: {
-    background: "#1e293b",
-    padding: "20px",
-    borderRadius: "16px",
-    marginTop: "30px",
-  },
+  if (embedded) return content;
+
+  return <div style={{ background: "#1e293b", padding: 20, borderRadius: 16 }}>{content}</div>;
 };
 
 export default AIInsights;

@@ -6,6 +6,7 @@ import { getJwtRole } from "../auth";
 const EditPlayer = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const isCoach = getJwtRole() === "coach";
 
   const [form, setForm] = useState({
     name: "",
@@ -13,12 +14,13 @@ const EditPlayer = () => {
   });
 
   useEffect(() => {
+    if (isCoach) return;
     API.get(`players/${id}/`)
       .then((res) => setForm(res.data))
       .catch((err) => console.log(err));
-  }, [id]);
+  }, [id, isCoach]);
 
-  if (getJwtRole() === "coach") {
+  if (isCoach) {
     return <Navigate to="/players" replace />;
   }
 

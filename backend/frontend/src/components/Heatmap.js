@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 
-const Heatmap = () => {
+const Heatmap = ({ embedded = false }) => {
   const points = [
     { x: "20%", y: "30%", size: 120, color: "#22c55e" },
     { x: "35%", y: "50%", size: 140, color: "#16a34a" },
@@ -12,21 +12,20 @@ const Heatmap = () => {
   ];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      style={styles.wrapper}
-    >
-      <div style={styles.header}>
-        <h2 style={styles.title}>🔥 Match Heatmap</h2>
-
-        <div style={styles.live}>
-          LIVE ANALYSIS
+    <div style={embedded ? undefined : styles.wrapper}>
+      {!embedded && (
+        <div style={styles.header}>
+          <h2 style={styles.title}>Match heatmap</h2>
+          <div style={styles.live}>Simulated</div>
         </div>
-      </div>
+      )}
+      {embedded && (
+        <p className="page-subtitle" style={{ margin: "0 0 12px", fontSize: 12 }}>
+          Simulated activity zones — replace with GPS / tracking data when integrated.
+        </p>
+      )}
 
-      <div style={styles.pitch}>
+      <div style={{ ...styles.pitch, height: embedded ? 320 : 500 }}>
         {/* FIELD LINES */}
         <div style={styles.centerLine}></div>
         <div style={styles.centerCircle}></div>
@@ -90,7 +89,7 @@ const Heatmap = () => {
           High Activity
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
