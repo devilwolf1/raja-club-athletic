@@ -29,7 +29,15 @@ function Login() {
       });
       navigate("/");
     } catch (err) {
-      setError("Invalid username or password.");
+      if (!err.response) {
+        setError(
+          "Cannot reach the API server. If this is the live demo, wait ~30s for the backend to wake up and try again."
+        );
+      } else if (err.response?.status === 401) {
+        setError("Invalid username or password.");
+      } else {
+        setError("Login failed. Please try again.");
+      }
     } finally {
       setLoading(false);
     }

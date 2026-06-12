@@ -18,7 +18,7 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Raja team created")
+            self.style.SUCCESS("Raja team created")
         )
 
         # ================= POSITIONS =================
@@ -47,7 +47,7 @@ class Command(BaseCommand):
             position_objects[pos] = obj
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Positions created")
+            self.style.SUCCESS("Positions created")
         )
 
         # ================= PLAYERS =================
@@ -118,7 +118,7 @@ class Command(BaseCommand):
             created_players.append(player)
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Players created")
+            self.style.SUCCESS("Players created")
         )
 
         # ================= OPPONENT =================
@@ -156,7 +156,7 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Match created")
+            self.style.SUCCESS("Match created")
         )
 
         # ================= LINEUP =================
@@ -198,7 +198,7 @@ class Command(BaseCommand):
             )
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Tactical lineup created")
+            self.style.SUCCESS("Tactical lineup created")
         )
 
         # ================= EVENTS =================
@@ -232,7 +232,7 @@ class Command(BaseCommand):
             )
 
         self.stdout.write(
-            self.style.SUCCESS("✅ Match events created")
+            self.style.SUCCESS("Match events created")
         )
 
         # ================= PASS EVENTS =================
@@ -278,7 +278,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                "✅ Pass events generated"
+                "Pass events generated"
             )
         )
                 # ================= SHOT EVENTS =================
@@ -323,12 +323,12 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                "✅ Shot events generated"
+                "Shot events generated"
             )
         )
 
         self.stdout.write(
             self.style.SUCCESS(
-                "🔥 Raja 2026 seed completed successfully"
+                "Raja 2026 seed completed successfully"
             )
         )
